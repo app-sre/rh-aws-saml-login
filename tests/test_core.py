@@ -18,6 +18,7 @@ from requests_mock import Mocker as RequestsMocker
 from rh_aws_saml_login._core import (
     assume_role,
     assume_role_with_saml,
+    get_aws_account,
     get_aws_accounts,
     get_saml_auth,
     select_aws_account,
@@ -97,6 +98,20 @@ SAML_TOKEN_SINGLE_ACCOUNT = base64.b64encode(b"""
     </saml:Assertion>
 </samlp:Response>
 """).decode("utf-8")
+SAML_TOKEN_MULTIPLE_ROLE_ATTRIBUTES = base64.b64encode(b"""
+<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion">
+    <saml:Assertion>
+        <saml:AttributeStatement>
+            <saml:Attribute Name="https://aws.amazon.com/SAML/Attributes/Role">
+                <saml:AttributeValue>arn:aws:iam::111111111111:role/SAML-PowerUser-Role,arn:aws:iam::111111111111:saml-provider/MyIDProvider</saml:AttributeValue>
+            </saml:Attribute>
+            <saml:Attribute Name="https://aws.amazon.com/SAML/Attributes/Role">
+                <saml:AttributeValue>arn:aws:iam::222222222222:role/SAML-PowerUser-Role,arn:aws:iam::222222222222:saml-provider/MyIDProvider</saml:AttributeValue>
+            </saml:Attribute>
+        </saml:AttributeStatement>
+    </saml:Assertion>
+</samlp:Response>
+""").decode("utf-8")
 
 
 def test_get_saml_auth(requests_mock: RequestsMocker, fx: Callable) -> None:
@@ -147,6 +162,32 @@ def test_get_aws_accounts_single(requests_mock: RequestsMocker, fx: Callable) ->
             region="us-east-1",
         )
     ]
+    assert not requests_mock.called
+
+
+def test_get_aws_accounts_multiple_role_attributes(
+    requests_mock: RequestsMocker, fx: Callable, accounts: list[AwsAccount]
+) -> None:
+    """Test that separate role attributes take the multi-account path."""
+    url = "https://example.com"
+    requests_mock.post(url, text=fx("aws-sso.html"))
+
+    result = get_aws_accounts(
+        url,
+        SAML_TOKEN_MULTIPLE_ROLE_ATTRIBUTES,
+        saml_token_duration_seconds=60,
+        region="us-east-1",
+    )
+
+    assert result == accounts
+    assert requests_mock.called
+    assert get_aws_account(result, "account-2", "admin-role") == accounts[2]
+
+    with mock.patch(
+        "rh_aws_saml_login._core.iterfzf", return_value="account-2 admin-role"
+    ) as iterfzf:
+        assert get_aws_account(result, None) == accounts[2]
+        iterfzf.assert_called_once()
 
 
 def test_select_aws_account(accounts: list[AwsAccount]) -> None:
