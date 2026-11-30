@@ -66,16 +66,19 @@ def get_single_account_from_saml(saml_token: str) -> AwsAccount | None:
         "samlp": "urn:oasis:names:tc:SAML:2.0:protocol",
         "saml": "urn:oasis:names:tc:SAML:2.0:assertion",
     }
-    if (
-        role_attribute := root.find(
-            ".//saml:Attribute[@Name='https://aws.amazon.com/SAML/Attributes/Role']",
-            namespaces,
-        )
-    ) is None:
+    role_attributes = root.findall(
+        ".//saml:Attribute[@Name='https://aws.amazon.com/SAML/Attributes/Role']",
+        namespaces,
+    )
+    if not role_attributes:
         msg = "No role attribute found in SAML response"
         raise ValueError(msg)
 
-    role_values = role_attribute.findall("./saml:AttributeValue", namespaces)
+    role_values = [
+        role_value
+        for role_attribute in role_attributes
+        for role_value in role_attribute.findall("./saml:AttributeValue", namespaces)
+    ]
 
     if len(role_values) == 1:
         # Exactly one role found
