@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.3
+
+### Bug Fixes
+
+* Parse all SAML `Role` attribute values instead of only the first one, fixing AWS account and role selection when an assertion contains multiple roles as separate attributes. #933
+
 ## 0.15.2
 
 ### Bug Fixes
