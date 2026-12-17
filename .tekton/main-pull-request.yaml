@@ -36,7 +36,7 @@ spec:
     - name: url
       value: https://github.com/app-sre/shared-pipelines
     - name: revision
-      value: "4779efa15d3fe7247bf0483b27df1ac656f290a7"
+      value: "c20a4b82354a3765412e61574dcba26fb451e13f"
     - name: pathInRepo
       value: pipelines/multi-arch-build-pipeline.yaml
   taskRunTemplate:
